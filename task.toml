@@ -1,0 +1,47 @@
+schema_version = "1.4"
+
+artifacts = ["/app/changepoints"]
+
+[task]
+name = "afterquery/changepoint-segment-selection"
+description = "Fix a broken exact-segmentation package so it returns the true minimum-cost changepoint set, including the canonical tie-broken answer, on every valid input."
+authors = [{ name = "Yasharth Singh", email = "yasharthsingh1777@gmail.com" }]
+keywords = ["changepoint-detection", "time-series-segmentation", "dynamic-programming", "tie-breaking", "combinatorial-optimization"]
+
+[metadata]
+author_name = "Yasharth Singh"
+author_email = "yasharthsingh1777@gmail.com"
+author_organization = "Independent Researcher"
+author_profile = "https://github.com/yasharthsingh1777"
+research_advisor = ""
+referred_by = ""
+conflicts_of_interest = "None"
+domain = "mathematical-sciences"
+field = "statistics"
+subfield = "exact combinatorial changepoint estimation and canonical tie-resolution under a stated penalized-likelihood contract"
+category = "Science"
+subcategory = "Statistics & Machine Learning"
+tags = ["changepoint-detection", "time-series-segmentation", "dynamic-programming", "tie-breaking", "combinatorial-optimization"]
+expert_time_estimate_hours = 5
+relevant_experience = "Built and debugged exact and approximate changepoint-detection pipelines (penalized cost minimization over segmentations) for applied time-series work, including cases where the estimator's own tie-resolution convention had to be specified and tested explicitly rather than left implicit, and where off-by-one errors in minimum-segment-length constraints silently degraded results without ever raising an exception."
+difficulty_explanation = "The data here is entirely synthetic and hand-constructed for this task -- there is no real captured time series anywhere in the bundle, and that's disclosed in the instruction as well as here. The package under test already has the right overall structure (an exhaustive search over changepoint placements, tractable at the sizes involved), so the difficulty is not in devising a segmentation strategy from scratch; a working statistician or applied scientist doing this kind of estimator-maintenance work in practice would recognize the shape of the problem almost immediately. What makes it hard is that the package has two independent bookkeeping defects that interact: one is a minimum-segment-length boundary condition that is wrong broadly, and gets caught by almost any reasonably thorough testing against everyday-shaped series; the other is in how the winning changepoint set gets reconstructed once the optimal cost is known, and it only produces a wrong answer on inputs where more than one changepoint placement is genuinely tied for optimal cost -- which essentially never happens by chance on generic random or naturalistic data, only on deliberately constructed near-tied inputs. Critically, the two defects partially mask each other: on several inputs that would otherwise expose the tie-break defect, the minimum-segment-length defect happens to also rule out the competing tied candidate, so the visibly broken behavior temporarily disappears once you've fixed the more obvious defect, unless you go looking for it with cases built specifically to force a genuine tie. Reaching full correctness requires noticing both problems are there at all, understanding why a naive test suite would report success after fixing only the first one, and being willing to construct discriminating test cases rather than trusting a spot check on ordinary data."
+solution_explanation = "The reference solution keeps the package's existing exhaustive-search shape (every valid changepoint set considered, which is entirely tractable at the input sizes this package handles) but changes two things: it enforces the minimum-segment-length constraint with a non-off-by-one comparison, and it carries the full tie-broken state (cost, changepoint count, and the changepoint tuple itself) forward through the search rather than tracking cost alone and trying to recover a changepoint set from it afterward. Comparisons between competing candidates are made using the disclosed tie-break order -- lower cost first, then fewer changepoints, then lexicographically smaller tuple -- at every step of the search, not just at the very end, which is what makes the final answer canonical rather than merely optimal-cost."
+verification_explanation = "Grading happens in a separate, offline container with no access to the reference implementation's source. Every claimed result is checked three ways, none of which trust anything the submitted package reports about itself: (1) the total cost is recomputed directly from the raw series and the claimed changepoint list, using a fresh sum-of-squared-deviations computation that shares no code with the submitted package; (2) that recomputed cost and the claimed changepoint set are checked against a second, independently-written estimator that runs the search backward from the end of the series instead of forward from the start, using its own data types and its own tie-comparison logic, never derived from or copied out of the reference implementation; (3) for the smaller hand-constructed scenarios, an exhaustive brute-force enumeration over every valid changepoint set is also run as a third, even-more-independent check. All three agreeing is what earns a pass on a given scenario. The two single-defect-only partial fixes were run through the actual verifier entrypoint to confirm the hand-crafted tie scenarios are not incidentally caught by the broad-coverage scenarios alone (they aren't -- the broad-coverage set passes both partial fixes) and that the boundary scenarios are not incidentally caught by the tie-focused fix alone (they aren't either): each hand-crafted scenario category is only defeated by its corresponding defect."
+
+[verifier]
+timeout_sec = 600.0
+environment_mode = "separate"
+
+[verifier.environment]
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 10800.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 1
+memory_mb = 2048
+storage_mb = 10240
+gpus = 0
+network_mode = "public"
